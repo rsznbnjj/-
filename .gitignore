@@ -1,0 +1,62 @@
+# Build directories
+build/
+build_client/
+build_gui/
+
+# Visual Studio
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+.vs/
+x64/
+Debug/
+Release/
+*.dir/
+*.recipe
+*.tlog/
+*.ilk
+*.pdb
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+*.cmake
+
+# Object files
+*.o
+*.obj
+*.a
+*.lib
+*.exp
+
+# Qt Autogen
+*_autogen/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp/log files
+*.log
+stderr.txt
+stdout.txt
+*_patch*.py
+tmp_*
+test_nocode.txt
+
+# Server (local copies)
+.omo/run-continuation/
+.omo/notepads/
+.omo/*.json
+
+# Config (real, not example)
+server/config/server.json
