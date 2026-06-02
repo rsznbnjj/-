@@ -4,6 +4,7 @@
 #include "crypto/SessionCipher.h"
 #include "crypto/HandshakeCrypto.h"
 #include <cstring>
+#include <QTimer>
 
 // Handshake command IDs
 static constexpr uint16_t CMD_CLIENT_HELLO   = 9001;
@@ -89,7 +90,12 @@ void NetworkManager::onConnected() {
     heartbeatTimer_->start();
     emit connected();
 
-    startHandshake();
+    // Qt on Windows: writing to QTcpSocket inside connected() signal handler
+    // may not trigger the socket's internal write mechanisms properly.
+    // Defer the handshake to the next event loop iteration.
+    QTimer::singleShot(0, this, [this]() {
+        startHandshake();
+    });
 }
 
 void NetworkManager::onDisconnected() {
@@ -113,6 +119,8 @@ void NetworkManager::onError(QAbstractSocket::SocketError error) {
 }
 
 void NetworkManager::onHeartbeat() {
+    // Don't send heartbeat during handshake - server will disconnect on cmdId=0
+    if (state_ != State::Connected) return;
     sendPacket(0, std::vector<uint8_t>());
 }
 
@@ -194,8 +202,16 @@ void NetworkManager::processEncryptedMessage(uint16_t cmdId, uint32_t seqNum,
 void NetworkManager::sendRawPacket(uint16_t cmdId, const std::vector<uint8_t>& body) {
     uint32_t seqNum = nextSendSeqNum_++;
     auto packet = ProtocolCodec::encode(cmdId, seqNum, body);
-    socket_->write(reinterpret_cast<const char*>(packet.data()),
-                   static_cast<qint64>(packet.size()));
+    qint64 written = socket_->write(reinterpret_cast<const char*>(packet.data()),
+                                   static_cast<qint64>(packet.size()));
+    socket_->flush();
+    if (written < 0) {
+        emit errorOccurred(QString("write() failed: %1 (state=%2)")
+                          .arg(socket_->errorString())
+                          .arg(static_cast<int>(socket_->state())));
+        disconnect();
+        return;
+    }
 }
 
 void NetworkManager::startHandshake() {
