@@ -91,8 +91,21 @@ bool HandshakeCrypto::verifyServerSignature(
     const std::vector<uint8_t>& clientNonce,
     const std::vector<uint8_t>& serverNonce)
 {
-    EVP_PKEY* pubKey = EVP_PKEY_new_raw_public_key_ex(nullptr, "EC", nullptr,
-                                                       serverPubKey.data(), serverPubKey.size());
+    // Create EVP_PKEY from raw server public key (65-byte uncompressed point: 04||x||y for P-256)
+    // EVP_PKEY_new_raw_public_key_ex is unreliable across OpenSSL 3.x versions for EC keys.
+    // Use the older but more compatible EC_KEY + oct2key + EVP_PKEY_assign approach.
+    EVP_PKEY* pubKey = nullptr;
+    EC_KEY* eckey = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+    if (eckey) {
+        if (EC_KEY_oct2key(eckey, serverPubKey.data(), serverPubKey.size(), nullptr)) {
+            pubKey = EVP_PKEY_new();
+            if (pubKey && EVP_PKEY_assign_EC_KEY(pubKey, eckey) <= 0) {
+                EVP_PKEY_free(pubKey);
+                pubKey = nullptr;
+            }
+        }
+        if (!pubKey) EC_KEY_free(eckey);
+    }
     if (!pubKey) return false;
 
     std::vector<uint8_t> transcript = buildSignTranscript(
