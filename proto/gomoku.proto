@@ -1,0 +1,307 @@
+syntax = "proto3";
+
+package gomoku;
+
+option go_package = "gomoku/proto";
+
+// ============================================================================
+// Command IDs — command segments in message header cmdId field
+// ============================================================================
+enum Command {
+    CMD_UNKNOWN = 0;
+
+    // 9000-9099: General / Handshake / Heartbeat
+    CMD_HEARTBEAT          = 9000;
+    CMD_CLIENT_HELLO       = 9001;
+    CMD_SERVER_HELLO       = 9002;
+    CMD_HANDSHAKE_FINISH   = 9003;
+    CMD_HEARTBEAT_ACK      = 9004;
+    CMD_TIME_SYNC_NOTIFY   = 9005;
+    CMD_TIME_OUT_NOTIFY    = 9006;
+
+    // 1000-1999: Account system
+    CMD_REGISTER                  = 1001;
+    CMD_LOGIN                     = 1002;
+    CMD_VERIFY_RESET_IDENTITY     = 1003;
+    CMD_CHANGE_PASSWORD           = 1004;
+    CMD_RESET_PASSWORD            = 1005;
+    CMD_SEND_VERIFY_CODE          = 1006;
+    CMD_LOGOUT                    = 1007;
+
+    // 2000-2999: Lobby / Chat / Ranking
+    CMD_ROOM_LIST             = 2001;
+    CMD_ROOM_LIST_UPDATE_NOTIFY = 2002;
+    CMD_ONLINE_COUNT_NOTIFY   = 2003;
+    CMD_LOBBY_CHAT            = 2004;
+    CMD_LOBBY_CHAT_NOTIFY     = 2005;
+    CMD_ROOM_CHAT             = 2006;
+    CMD_RANK_LIST             = 2007;
+
+    // 3000-3999: Room / Game
+    CMD_CREATE_ROOM       = 3001;
+    CMD_JOIN_ROOM         = 3002;
+    CMD_RANDOM_JOIN       = 3003;
+    CMD_LEAVE_ROOM        = 3004;
+    CMD_READY             = 3005;
+    CMD_READY_NOTIFY      = 3006;
+    CMD_GAME_START_NOTIFY = 3007;
+    CMD_PLACE_STONE       = 3008;
+    CMD_PLACE_STONE_NOTIFY = 3009;
+    CMD_UNDO_REQUEST      = 3010;
+    CMD_UNDO_RESPONSE     = 3011;
+    CMD_UNDO_NOTIFY       = 3012;
+    CMD_DRAW_REQUEST      = 3013;
+    CMD_DRAW_RESPONSE     = 3014;
+    CMD_SURRENDER         = 3015;
+    CMD_GAME_OVER_NOTIFY  = 3016;
+
+    // 4000-4999: Shop
+    CMD_SHOP_LIST = 4001;
+    CMD_BUY_ITEM  = 4002;
+    CMD_USE_ITEM  = 4003;
+}
+
+// ============================================================================
+// Common messages
+// ============================================================================
+
+message CommonResponse {
+    int32 code = 1;
+    string message = 2;
+}
+
+message AuthContext {
+    string sessionId = 1;
+    string deviceFingerprint = 2;
+}
+
+message RoomVersion {
+    uint64 version = 1;
+}
+
+// ============================================================================
+// Handshake messages (CMD_CLIENT_HELLO / CMD_SERVER_HELLO / CMD_HANDSHAKE_FINISH)
+//
+// Wire format is raw binary (non-Protobuf) for handshake to keep dependencies
+// minimal. These messages serve as the authoritative specification.
+// ============================================================================
+
+// ClientHello wire format:
+//   uint16 keyLen (network byte order)
+//   uint8[keyLen] clientEphemeralPubKey  (65 bytes, uncompressed P-256)
+//   uint8[16]     clientNonce
+message HandshakeClientHello {
+    bytes clientEphemeralPubKey = 1;  // 65 bytes
+    bytes clientNonce = 2;           // 16 bytes
+}
+
+// ServerHello wire format:
+//   uint16 ephKeyLen (NBO)
+//   uint8[ephKeyLen] serverEphemeralPubKey   (65 bytes)
+//   uint16 servKeyLen (NBO)
+//   uint8[servKeyLen] serverLongTermPubKey    (65 bytes)
+//   uint16 sigLen (NBO)
+//   uint8[sigLen]    signature               (DER-encoded ECDSA)
+//   uint8[16]        serverNonce
+message HandshakeServerHello {
+    bytes serverEphemeralPubKey  = 1;  // 65 bytes
+    bytes serverLongTermPubKey   = 2;  // 65 bytes
+    bytes signature              = 3;  // DER-encoded ECDSA
+    bytes serverNonce            = 4;  // 16 bytes
+}
+
+// HandshakeFinish wire format:
+//   uint8[32] proof  (HMAC-SHA256(sessionKey, transcript))
+message HandshakeFinish {
+    bytes proof = 1;  // 32 bytes
+}
+
+// ============================================================================
+// Account messages
+// ============================================================================
+
+message RegisterRequest {
+    string username = 1;
+    string password = 2;
+    string email = 3;
+    string deviceFingerprint = 4;
+}
+
+message RegisterResponse {
+    int32 code = 1;
+    string message = 2;
+}
+
+message LoginRequest {
+    string username = 1;
+    string password = 2;
+    string deviceFingerprint = 3;
+}
+
+message UserInfo {
+    uint64 uid = 1;
+    string username = 2;
+    string nickname = 3;
+    uint64 coins = 4;
+    uint64 diamonds = 5;
+    uint32 wins = 6;
+    uint32 losses = 7;
+    uint32 draws = 8;
+    uint32 rating = 9;
+    string avatar = 10;
+}
+
+message LoginResponse {
+    int32 code = 1;
+    string message = 2;
+    string sessionId = 3;
+    uint64 sessionExpireAt = 4;
+    UserInfo userInfo = 5;
+}
+
+message SendVerifyCodeRequest {
+    string email = 1;
+}
+
+message SendVerifyCodeResponse {
+    int32 code = 1;
+    string message = 2;
+}
+
+message VerifyResetIdentityRequest {
+    string email = 1;
+    string verifyCode = 2;
+    string secondFactorType = 3;
+    string secondFactorValue = 4;
+}
+
+message VerifyResetIdentityResponse {
+    int32 code = 1;
+    string message = 2;
+    string confirmToken = 3;
+    uint64 expireAt = 4;
+}
+
+message ResetPasswordRequest {
+    AuthContext auth = 1;
+    string confirmToken = 2;
+    string newPassword = 3;
+    string deviceFingerprint = 4;
+}
+
+message ChangePasswordRequest {
+    AuthContext auth = 1;
+    string oldPassword = 2;
+    string newPassword = 3;
+}
+
+message LogoutRequest {
+    AuthContext auth = 1;
+}
+
+// ============================================================================
+// Lobby / Room / Game messages
+// ============================================================================
+
+message RoomInfo {
+    uint64 roomId = 1;
+    string name = 2;
+    uint32 maxPlayers = 3;
+    uint32 currentPlayers = 4;
+    bool hasPassword = 5;
+    bool inGame = 6;
+    uint64 version = 7;
+    string hostName = 8;
+}
+
+message RoomListRequest {
+    AuthContext auth = 1;
+    uint32 page = 2;
+    uint32 pageSize = 3;
+}
+
+message RoomListResponse {
+    int32 code = 1;
+    repeated RoomInfo rooms = 2;
+    uint32 total = 3;
+    uint64 version = 4;
+}
+
+message CreateRoomRequest {
+    AuthContext auth = 1;
+    string name = 2;
+    string password = 3;
+    uint32 maxPlayers = 4;
+}
+
+message CreateRoomResponse {
+    int32 code = 1;
+    RoomInfo room = 2;
+}
+
+message JoinRoomRequest {
+    AuthContext auth = 1;
+    uint64 roomId = 2;
+    string password = 3;
+}
+
+message JoinRoomResponse {
+    int32 code = 1;
+    RoomInfo room = 2;
+}
+
+message RandomJoinRequest {
+    AuthContext auth = 1;
+}
+
+message PlaceStoneRequest {
+    AuthContext auth = 1;
+    uint64 roomId = 2;
+    uint32 x = 3;
+    uint32 y = 4;
+}
+
+// ============================================================================
+// Error codes
+// ============================================================================
+
+// Error codes are also used as message codes in CommonResponse.code.
+// 0 = success, >0 = application error, <0 = reserved for system errors.
+// Range 1000-3999 covers account/lobby/room/shop errors.
+// 9999 is the generic internal error.
+// ============================================================================
+
+enum ErrorCode {
+    SUCCESS                = 0;
+    ERR_USERNAME_EXISTS    = 1001;
+    ERR_LOGIN_FAILED       = 1002;
+    ERR_PASSWORD_FORMAT    = 1003;
+    ERR_USERNAME_FORMAT    = 1004;
+    ERR_SESSION_INVALID    = 1005;
+    ERR_EMAIL_REGISTERED   = 1006;
+    ERR_VERIFY_CODE        = 1007;
+    ERR_EMAIL_RATE_LIMIT   = 1008;
+    ERR_IP_REGISTER_LIMIT  = 1009;
+    ERR_LOGIN_RATE_LIMIT   = 1010;
+    ERR_OLD_PASSWORD       = 1011;
+    ERR_SERVER_AUTH_FAILED = 1012;
+    ERR_REPLAY_DETECTED    = 1013;
+    ERR_DEVICE_MISMATCH    = 1014;
+    ERR_ROOM_NOT_FOUND     = 2001;
+    ERR_ROOM_FULL          = 2002;
+    ERR_ROOM_PASSWORD      = 2003;
+    ERR_ALREADY_IN_ROOM    = 2004;
+    ERR_NOT_IN_ROOM        = 2005;
+    ERR_NOT_YOUR_TURN      = 2006;
+    ERR_INVALID_MOVE       = 2007;
+    ERR_ROOM_IN_GAME       = 2008;
+    ERR_UNDO_LIMIT         = 2009;
+    ERR_PENDING_REQUEST    = 2010;
+    ERR_ROOM_VERSION       = 2011;
+    ERR_INSUFFICIENT_COINS = 3001;
+    ERR_INSUFFICIENT_DIAMONDS = 3002;
+    ERR_ITEM_OWNED         = 3003;
+    ERR_ITEM_NOT_FOUND     = 3004;
+    ERR_DAILY_LIMIT        = 3005;
+    ERR_INTERNAL           = 9999;
+}
