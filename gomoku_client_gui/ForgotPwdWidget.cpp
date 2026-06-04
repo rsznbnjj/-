@@ -83,7 +83,14 @@ void ForgotPwdWidget::setupUi() {
 
     auto* titleBar = new QHBoxLayout();
     titleBar->setContentsMargins(0, 18, 20, 0);
+    titleBar->setSpacing(10);
     titleBar->addStretch();
+
+    minBtn_ = new QPushButton(mainContainer);
+    minBtn_->setObjectName("BtnMin");
+    minBtn_->setToolTip(QStringLiteral("\u6700\u5c0f\u5316"));
+    connect(minBtn_, &QPushButton::clicked, this, &QWidget::showMinimized);
+    titleBar->addWidget(minBtn_);
 
     closeBtn_ = new QPushButton(mainContainer);
     closeBtn_->setObjectName("BtnClose");
@@ -130,7 +137,7 @@ void ForgotPwdWidget::setupUi() {
     capRow->addWidget(captchaBtn_);
 
     statusLabel_ = new QLabel("", mainContainer);
-    statusLabel_->setObjectName("StatusText");
+    statusLabel_->setObjectName("StatusLabel");
     statusLabel_->setAlignment(Qt::AlignCenter);
 
     submitBtn_ = new QPushButton(QStringLiteral("\u91cd\u7f6e\u5bc6\u7801"), mainContainer);
@@ -179,11 +186,19 @@ void ForgotPwdWidget::applyQSS() {
         }
         QPushButton#BtnClose:hover { background-color: #FF3B30; }
 
+        QPushButton#BtnMin {
+            border-radius: 11px; min-width: 22px; max-width: 22px;
+            min-height: 22px; max-height: 22px;
+            border: 1px solid rgba(0,0,0,0.06);
+            background-color: #007AFF;
+        }
+        QPushButton#BtnMin:hover { background-color: #0062CC; }
+
         QLabel#TitleLabel {
             font-size: 28px; font-weight: 500; color: #1D1D1F; padding: 4px 0;
         }
 
-        QLabel#StatusText {
+        QLabel#StatusLabel {
             font-size: 13px; color: #8E8E93;
         }
 

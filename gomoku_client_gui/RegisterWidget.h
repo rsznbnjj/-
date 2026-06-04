@@ -33,6 +33,7 @@ private:
 
     NetworkManager* network_;
     QPushButton* closeBtn_;
+    QPushButton* minBtn_;
     QLineEdit* userEdit_;
     QLineEdit* emailEdit_;
     QLineEdit* passEdit_;
