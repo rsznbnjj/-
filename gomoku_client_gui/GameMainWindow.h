@@ -5,6 +5,8 @@
 #include <QLabel>
 #include <QTextEdit>
 #include <QPushButton>
+#include <QPoint>
+#include <QSizeGrip>
 
 class NetworkManager;
 
@@ -19,8 +21,13 @@ signals:
 
 private slots:
     void onChangePassword();
+
 private:
     void setupUi();
+    void applyQSS();
+    void paintEvent(QPaintEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, long* result) override;
+
     NetworkManager* network_;
     QString sessionId_;
     QLabel* welcomeLabel_;
@@ -28,6 +35,11 @@ private:
     QTextEdit* logView_;
     QPushButton* logoutBtn_;
     QPushButton* changePwdBtn_;
+    QPushButton* closeBtn_;
+    QPushButton* minBtn_;
+    QPushButton* maxBtn_;
+    QPoint dragPosition_;
+    bool dragging_ = false;
 };
 
 #endif

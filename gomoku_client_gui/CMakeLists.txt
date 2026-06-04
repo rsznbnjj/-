@@ -59,5 +59,5 @@ target_compile_options(gomoku_client PRIVATE /utf-8)
 target_link_libraries(gomoku_client
     gomoku_client_network
     gomoku_client_crypto
-    Qt5::Core Qt5::Network Qt5::Widgets Qt5::Concurrent ws2_32
+    Qt5::Core Qt5::Network Qt5::Widgets Qt5::Concurrent ws2_32 dwmapi
 )
