@@ -44,7 +44,9 @@ void RegisterWidget::paintEvent(QPaintEvent*) {
     desktopBg.setColorAt(0.35, QColor("#dee4ec"));
     desktopBg.setColorAt(0.65, QColor("#d8e0e8"));
     desktopBg.setColorAt(1.0, QColor("#d2dce6"));
-    p.fillRect(rect(), desktopBg);
+    QPainterPath bgPath;
+    bgPath.addRoundedRect(QRectF(0, 0, w, h), 20, 20);
+    p.fillPath(bgPath, desktopBg);
 
     // ── Frosted glass container ──
     const int margin = 16;
