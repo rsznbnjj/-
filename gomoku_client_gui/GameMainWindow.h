@@ -3,12 +3,11 @@
 
 #include <QMainWindow>
 #include <QLabel>
-#include <QTextEdit>
 #include <QPushButton>
 #include <QPoint>
-#include <QSizeGrip>
 
 class NetworkManager;
+class LobbyWidget;
 
 class GameMainWindow : public QMainWindow {
     Q_OBJECT
@@ -18,9 +17,6 @@ public:
                         const QString& sessionId);
 signals:
     void logoutRequested();
-
-private slots:
-    void onChangePassword();
 
 private:
     void setupUi();
@@ -32,9 +28,7 @@ private:
     QString sessionId_;
     QLabel* welcomeLabel_;
     QLabel* userDetailLabel_;
-    QTextEdit* logView_;
-    QPushButton* logoutBtn_;
-    QPushButton* changePwdBtn_;
+    LobbyWidget* lobby_ = nullptr;
     QPushButton* closeBtn_;
     QPushButton* minBtn_;
     QPushButton* maxBtn_;

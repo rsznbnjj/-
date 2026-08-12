@@ -9,9 +9,10 @@
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("gomoku_client");
-    app.setApplicationVersion("0.3.0");
+    app.setApplicationVersion("0.4.0");
 
     LoginWidget loginWidget;
+    GameMainWindow* mainWin = nullptr;
 
     QObject::connect(loginWidget.network(), &NetworkManager::packetReceived,
         &loginWidget, [&](quint16 cmdId, const QByteArray& body) {
@@ -21,30 +22,34 @@ int main(int argc, char* argv[]) {
 
         if (code == 0) {
             auto* nm = loginWidget.network();
-            auto* gw = new GameMainWindow(nm);
             auto u = r["userInfo"].toObject();
-            gw->setCurrentUser(
-                u["username"].toString(),
-                QString("%1  Lv.%2  金币:%3")
-                    .arg(u["username"].toString())
-                    .arg(u["rating"].toInt())
-                    .arg(u["coins"].toInt()),
-                r["sessionId"].toString());
+
+            if (!mainWin) {
+                mainWin = new GameMainWindow(nm);
+            }
+
+            QString username = u["username"].toString();
+            QString userInfo = QJsonDocument(u).toJson(QJsonDocument::Compact);
+            mainWin->setCurrentUser(username, userInfo, r["sessionId"].toString());
+
             loginWidget.hide();
-            gw->show();
-            // Logout → return to login screen instead of quitting
-            QObject::connect(gw, &GameMainWindow::logoutRequested, &loginWidget, [gw, &loginWidget]() {
-                // Reparent NetworkManager back to LoginWidget so it survives gw deletion
+            mainWin->show();
+
+            // Logout -> return to login screen
+            QObject::connect(mainWin, &GameMainWindow::logoutRequested,
+                &loginWidget, [&]() {
                 auto* nm = loginWidget.network();
                 nm->setParent(&loginWidget);
-                // Reset login state + reconnect, then show
                 loginWidget.resetForReconnect();
                 loginWidget.show();
-                gw->close();
-                gw->deleteLater();
+                if (mainWin) {
+                    mainWin->hide();
+                }
             });
         } else {
-            QMessageBox::warning(nullptr, "登录失败", r["message"].toString());
+            QMessageBox::warning(nullptr,
+                QString::fromUtf8("\u767b\u5f55\u5931\u8d25"),
+                r["message"].toString());
         }
     });
 

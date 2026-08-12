@@ -1,7 +1,6 @@
 #include "ForgotPwdWidget.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QFormLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
@@ -16,366 +15,129 @@
 ForgotPwdWidget::ForgotPwdWidget(NetworkManager* network, QWidget* parent)
     : QWidget(parent), network_(network)
 {
-    setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinimizeButtonHint);
     setAttribute(Qt::WA_TranslucentBackground);
-    setFixedSize(480, 480);
-
-    setupUi();
-    applyQSS();
-
-    connect(network_, &NetworkManager::packetReceived,
-            this, &ForgotPwdWidget::onCaptchaResponse);
+    setFixedSize(420, 520);
+    setupUi(); applyQSS();
+    connect(network_, &NetworkManager::packetReceived, this, &ForgotPwdWidget::onCaptchaResponse);
 }
-
-// ============================================================================
-// Paint — Mac frosted glass
-// ============================================================================
 
 void ForgotPwdWidget::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-
-    int w = width();
-    int h = height();
-
-    QLinearGradient desktopBg(0, 0, w, h);
-    desktopBg.setColorAt(0.0, QColor("#e8edf2"));
-    desktopBg.setColorAt(0.35, QColor("#dee4ec"));
-    desktopBg.setColorAt(0.65, QColor("#d8e0e8"));
-    desktopBg.setColorAt(1.0, QColor("#d2dce6"));
-    QPainterPath bgPath;
-    bgPath.addRoundedRect(QRectF(0, 0, w, h), 20, 20);
-    p.fillPath(bgPath, desktopBg);
-
-    const int margin = 16;
-    QRectF glassRect(margin, margin, w - 2 * margin, h - 2 * margin);
-
-    for (int i = 3; i >= 0; --i) {
-        QRectF shadowRect = glassRect.translated(0, 4 + i * 2);
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(0, 0, 0, 6 + i * 5), 1));
-        p.drawRoundedRect(shadowRect, 20, 20);
-    }
-
-    QPainterPath glassPath;
-    glassPath.addRoundedRect(glassRect, 20, 20);
-    p.fillPath(glassPath, QColor(255, 255, 255, 56));
-
-    QPen glassBorder(QColor(255, 255, 255, 89), 1);
-    p.setPen(glassBorder);
-    p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(glassRect, 20, 20);
-
-    QLinearGradient highlight(glassRect.topLeft(), glassRect.topLeft() + QPointF(0, glassRect.height() * 0.4));
-    highlight.setColorAt(0.0, QColor(255, 255, 255, 40));
-    highlight.setColorAt(1.0, QColor(255, 255, 255, 0));
-    p.fillPath(glassPath, highlight);
+    QPainter p(this); p.setRenderHint(QPainter::Antialiasing);
+    p.setBrush(QColor(255,255,255)); p.setPen(Qt::NoPen);
+    p.drawRoundedRect(rect(), 12, 12);
 }
-
-// ============================================================================
-// UI
-// ============================================================================
 
 void ForgotPwdWidget::setupUi() {
-    QWidget* mainContainer = new QWidget(this);
-    mainContainer->setObjectName("mainContainer");
-    mainContainer->setGeometry(16, 16, 448, 448);
+    QWidget* c = new QWidget(this); c->setObjectName("mainContainer"); c->setGeometry(0,0,420,520);
 
-    auto* titleBar = new QHBoxLayout();
-    titleBar->setContentsMargins(0, 18, 20, 0);
-    titleBar->setSpacing(10);
-    titleBar->addStretch();
+    auto* tb = new QHBoxLayout(); tb->setContentsMargins(0,14,22,0); tb->addStretch();
+    minBtn_ = new QPushButton(c); minBtn_->setObjectName("BtnMin");
+    connect(minBtn_,&QPushButton::clicked,this,&QWidget::showMinimized); tb->addWidget(minBtn_);
+    closeBtn_ = new QPushButton(c); closeBtn_->setObjectName("BtnClose");
+    connect(closeBtn_,&QPushButton::clicked,this,&QWidget::close); tb->addWidget(closeBtn_);
 
-    minBtn_ = new QPushButton(mainContainer);
-    minBtn_->setObjectName("BtnMin");
-    minBtn_->setToolTip(QStringLiteral("\u6700\u5c0f\u5316"));
-    connect(minBtn_, &QPushButton::clicked, this, &QWidget::showMinimized);
-    titleBar->addWidget(minBtn_);
+    auto* title = new QLabel("\u627e\u56de\u5bc6\u7801",c);
+    title->setObjectName("TitleLabel"); title->setAlignment(Qt::AlignCenter);
 
-    closeBtn_ = new QPushButton(mainContainer);
-    closeBtn_->setObjectName("BtnClose");
-    closeBtn_->setToolTip(QStringLiteral("\u5173\u95ed"));
-    connect(closeBtn_, &QPushButton::clicked, this, &QWidget::close);
-    titleBar->addWidget(closeBtn_);
+    emailEdit_ = new QLineEdit(c); emailEdit_->setObjectName("InputField");
+    emailEdit_->setPlaceholderText("\u6ce8\u518c\u65f6\u7684\u90ae\u7bb1");
 
-    auto* title = new QLabel(QStringLiteral("\u627e\u56de\u5bc6\u7801"), mainContainer);
-    title->setObjectName("TitleLabel");
-    title->setAlignment(Qt::AlignCenter);
+    newPassEdit_ = new QLineEdit(c); newPassEdit_->setObjectName("InputField"); newPassEdit_->setEchoMode(QLineEdit::Password);
+    newPassEdit_->setPlaceholderText("\u65b0\u5bc6\u7801 (8-32\u4f4d\uff0c\u81f3\u5c111\u5b57\u6bcd+1\u6570\u5b57)");
+    confirmEdit_ = new QLineEdit(c); confirmEdit_->setObjectName("InputField"); confirmEdit_->setEchoMode(QLineEdit::Password);
+    confirmEdit_->setPlaceholderText("\u786e\u8ba4\u65b0\u5bc6\u7801");
+    captchaEdit_ = new QLineEdit(c); captchaEdit_->setObjectName("InputField");
+    captchaEdit_->setPlaceholderText("\u9a8c\u8bc1\u7801");
+    captchaBtn_ = new QPushButton("\u83b7\u53d6\u9a8c\u8bc1\u7801",c);
+    captchaBtn_->setObjectName("CaptchaButton"); captchaBtn_->setFixedWidth(110); captchaBtn_->setCursor(Qt::PointingHandCursor);
+    connect(captchaBtn_,&QPushButton::clicked,this,&ForgotPwdWidget::onGetCode);
+    auto* capRow = new QHBoxLayout(); capRow->setSpacing(10); capRow->addWidget(captchaEdit_); capRow->addWidget(captchaBtn_);
 
-    auto* form = new QFormLayout();
-    form->setSpacing(10);
+    statusLabel_ = new QLabel("",c); statusLabel_->setObjectName("StatusLabel"); statusLabel_->setAlignment(Qt::AlignCenter);
 
-    emailEdit_ = new QLineEdit();
-    emailEdit_->setObjectName("InputField");
-    emailEdit_->setPlaceholderText(QStringLiteral("\u8bf7\u8f93\u5165\u6ce8\u518c\u65f6\u4f7f\u7528\u7684\u90ae\u7bb1"));
-    form->addRow(QStringLiteral("\u90ae\u7bb1:"), emailEdit_);
+    submitBtn_ = new QPushButton("\u91cd\u7f6e\u5bc6\u7801",c);
+    submitBtn_->setObjectName("FormBtn"); submitBtn_->setCursor(Qt::PointingHandCursor);
+    connect(submitBtn_,&QPushButton::pressed,this,[=](){jellyPress(submitBtn_);});
+    connect(submitBtn_,&QPushButton::released,this,[=](){jellyRelease(submitBtn_);});
+    connect(submitBtn_,&QPushButton::clicked,this,&ForgotPwdWidget::onSubmit);
 
-    newPassEdit_ = new QLineEdit();
-    newPassEdit_->setObjectName("InputField");
-    newPassEdit_->setEchoMode(QLineEdit::Password);
-    newPassEdit_->setPlaceholderText("8-32\u4f4d\uff0c\u81f3\u5c111\u4e2a\u5b57\u6bcd+1\u4e2a\u6570\u5b57");
-    form->addRow(QStringLiteral("\u65b0\u5bc6\u7801:"), newPassEdit_);
+    auto* content = new QVBoxLayout(); content->setContentsMargins(36,4,36,24); content->setSpacing(10);
+    content->addLayout(tb); content->addWidget(title); content->addSpacing(4);
+    content->addWidget(emailEdit_); content->addWidget(newPassEdit_); content->addWidget(confirmEdit_);
+    content->addLayout(capRow); content->addWidget(statusLabel_);
+    content->addSpacing(2); content->addWidget(submitBtn_);
 
-    confirmEdit_ = new QLineEdit();
-    confirmEdit_->setObjectName("InputField");
-    confirmEdit_->setEchoMode(QLineEdit::Password);
-    confirmEdit_->setPlaceholderText(QStringLiteral("\u8bf7\u518d\u6b21\u8f93\u5165\u65b0\u5bc6\u7801"));
-    form->addRow(QStringLiteral("\u786e\u8ba4\u65b0\u5bc6\u7801:"), confirmEdit_);
-
-    auto* capRow = new QHBoxLayout();
-    capRow->setSpacing(10);
-    captchaEdit_ = new QLineEdit();
-    captchaEdit_->setObjectName("InputField");
-    captchaEdit_->setPlaceholderText(QStringLiteral("\u9a8c\u8bc1\u7801"));
-    capRow->addWidget(captchaEdit_);
-
-    captchaBtn_ = new QPushButton(QStringLiteral("\u83b7\u53d6\u9a8c\u8bc1\u7801"));
-    captchaBtn_->setObjectName("CaptchaButton");
-    captchaBtn_->setFixedWidth(130);
-    captchaBtn_->setCursor(Qt::PointingHandCursor);
-    connect(captchaBtn_, &QPushButton::clicked, this, &ForgotPwdWidget::onGetCode);
-    capRow->addWidget(captchaBtn_);
-
-    statusLabel_ = new QLabel("", mainContainer);
-    statusLabel_->setObjectName("StatusLabel");
-    statusLabel_->setAlignment(Qt::AlignCenter);
-
-    submitBtn_ = new QPushButton(QStringLiteral("\u91cd\u7f6e\u5bc6\u7801"), mainContainer);
-    submitBtn_->setObjectName("PrimaryButton");
-    submitBtn_->setCursor(Qt::PointingHandCursor);
-    connect(submitBtn_, &QPushButton::pressed, this, [this]() { jellyPress(submitBtn_); });
-    connect(submitBtn_, &QPushButton::released, this, [this]() { jellyRelease(submitBtn_); });
-    connect(submitBtn_, &QPushButton::clicked, this, &ForgotPwdWidget::onSubmit);
-
-    auto* content = new QVBoxLayout();
-    content->setContentsMargins(40, 8, 40, 32);
-    content->setSpacing(14);
-    content->addWidget(title);
-    content->addSpacing(6);
-    content->addLayout(form);
-    content->addLayout(capRow);
-    content->addWidget(statusLabel_);
-    content->addSpacing(4);
-    content->addWidget(submitBtn_);
-
-    auto* containerLayout = new QVBoxLayout(mainContainer);
-    containerLayout->setContentsMargins(0, 0, 0, 0);
-    containerLayout->addLayout(titleBar);
-    containerLayout->addLayout(content);
-    containerLayout->addStretch();
-
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(16, 16, 16, 16);
-    rootLayout->addWidget(mainContainer);
+    auto* cl = new QVBoxLayout(c); cl->setContentsMargins(0,0,0,0); cl->addLayout(content); cl->addStretch();
+    auto* rl = new QVBoxLayout(this); rl->setContentsMargins(0,0,0,0); rl->addWidget(c);
 }
-
-// ============================================================================
-// QSS
-// ============================================================================
 
 void ForgotPwdWidget::applyQSS() {
     setStyleSheet(R"(
-        * { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
-        QWidget#mainContainer { background-color: transparent; }
-
-        QPushButton#BtnClose {
-            border-radius: 11px; min-width: 22px; max-width: 22px;
-            min-height: 22px; max-height: 22px;
-            border: 1px solid rgba(0,0,0,0.06);
-            background-color: #FF5F56;
-        }
-        QPushButton#BtnClose:hover { background-color: #FF3B30; }
-
-        QPushButton#BtnMin {
-            border-radius: 11px; min-width: 22px; max-width: 22px;
-            min-height: 22px; max-height: 22px;
-            border: 1px solid rgba(0,0,0,0.06);
-            background-color: #007AFF;
-        }
-        QPushButton#BtnMin:hover { background-color: #0062CC; }
-
-        QLabel#TitleLabel {
-            font-size: 28px; font-weight: 500; color: #1D1D1F; padding: 4px 0;
-        }
-
-        QLabel#StatusLabel {
-            font-size: 13px; color: #8E8E93;
-        }
-
-        QLineEdit#InputField {
-            background: rgba(255,255,255,0.35);
-            border: 1px solid rgba(0,0,0,0.12); border-radius: 10px;
-            padding: 0 16px; font-size: 16px; color: #1D1D1F;
-            min-height: 44px; max-height: 44px;
-            selection-background-color: #007AFF;
-        }
-        QLineEdit#InputField:focus {
-            border: 2px solid #007AFF; padding: 0 15px;
-            background: rgba(255,255,255,0.45);
-        }
-
-        QPushButton#PrimaryButton {
-            background-color: #007AFF; color: #FFFFFF; border: none;
-            border-radius: 12px; font-size: 18px; font-weight: 500;
-            min-height: 50px; max-height: 50px;
-        }
-        QPushButton#PrimaryButton:hover { background-color: #0062CC; }
-        QPushButton#PrimaryButton:pressed { background-color: #0052AA; }
-        QPushButton#PrimaryButton:disabled { background-color: rgba(176,212,255,0.6); }
-
-        QPushButton#CaptchaButton {
-            background: rgba(255,255,255,0.38); color: #1D1D1F;
-            border: 1px solid rgba(0,0,0,0.10); border-radius: 10px;
-            font-size: 13px; min-height: 44px; max-height: 44px;
-        }
-        QPushButton#CaptchaButton:hover { background: rgba(255,255,255,0.55); }
-        QPushButton#CaptchaButton:disabled {
-            color: #C7C7CC; border-color: rgba(0,0,0,0.05);
-            background: rgba(248,248,250,0.5);
-        }
+        * { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+        QWidget#mainContainer { background-color: transparent; border-radius: 12px; }
+        QPushButton#BtnClose,QPushButton#BtnMin { border-radius:11px;min-width:22px;max-width:22px;min-height:22px;max-height:22px;border:1px solid rgba(0,0,0,0.06); }
+        QPushButton#BtnClose { background-color:#FF5F56; } QPushButton#BtnClose:hover { background-color:#FF3B30; }
+        QPushButton#BtnMin { background-color:#007AFF; } QPushButton#BtnMin:hover { background-color:#0062CC; }
+        QLabel#TitleLabel { font-size:28px;font-weight:700;color:#1D1D1F;padding:4px 0 6px 0; }
+        QLabel#StatusLabel { font-size:12px;color:#8E8E93; }
+        QLineEdit#InputField { background:#fff;border:1px solid #D1D1D6;border-radius:8px;padding:0 14px;font-size:14px;color:#1D1D1F;min-height:46px;max-height:46px; }
+        QLineEdit#InputField:focus { border:2px solid #008080;padding:0 13px; }
+        QLineEdit#InputField::placeholder { color:#AEAEB2; }
+        QPushButton#FormBtn { background-color:#008080;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:600;min-height:48px;max-height:48px; }
+        QPushButton#FormBtn:hover { background-color:#006666; } QPushButton#FormBtn:pressed { background-color:#004c4c; }
+        QPushButton#FormBtn:disabled { background-color:#b3d4d4;color:rgba(255,255,255,0.7); }
+        QPushButton#CaptchaButton { background:#fff;color:#008080;border:1px solid #008080;border-radius:8px;font-size:12px;font-weight:600;min-height:46px;max-height:46px; }
+        QPushButton#CaptchaButton:hover { background:rgba(0,128,128,0.06); } QPushButton#CaptchaButton:disabled { border-color:#ccc;color:#ccc;background:#f5f5f5; }
     )");
 }
 
-// ============================================================================
-// Jelly animation
-// ============================================================================
+void ForgotPwdWidget::jellyPress(QPushButton* b){if(!b||jellyTarget_)return;jellyTarget_=b;jellyBaseSize_=b->size();auto*a=new QPropertyAnimation(b,"geometry",this);QRect g=b->geometry();a->setDuration(80);a->setStartValue(g);a->setEndValue(QRect(g.x()+3,g.y()+3,g.width()-6,g.height()-6));a->setEasingCurve(QEasingCurve::InOutQuad);a->start(QAbstractAnimation::DeleteWhenStopped);}
+void ForgotPwdWidget::jellyRelease(QPushButton* b){if(!b||b!=jellyTarget_)return;jellyTarget_=nullptr;auto*a=new QPropertyAnimation(b,"geometry",this);QRect g=b->geometry();a->setDuration(320);a->setStartValue(g);a->setEndValue(QRect(g.x()-3,g.y()-3,jellyBaseSize_.width(),jellyBaseSize_.height()));a->setEasingCurve(QEasingCurve::OutBack);a->start(QAbstractAnimation::DeleteWhenStopped);}
+void ForgotPwdWidget::mousePressEvent(QMouseEvent*e){if(e->button()==Qt::LeftButton){dragPosition_=e->globalPos()-frameGeometry().topLeft();e->accept();}QWidget::mousePressEvent(e);}
+void ForgotPwdWidget::mouseMoveEvent(QMouseEvent*e){if(e->buttons()&Qt::LeftButton){move(e->globalPos()-dragPosition_);e->accept();}}
 
-void ForgotPwdWidget::jellyPress(QPushButton* btn) {
-    if (!btn || jellyTarget_) return;
-    jellyTarget_ = btn;
-    jellyBaseSize_ = btn->size();
-
-    QPropertyAnimation* anim = new QPropertyAnimation(btn, "geometry", this);
-    QRect geo = btn->geometry();
-    QRect shrunk(geo.x() + 2, geo.y() + 2, geo.width() - 4, geo.height() - 4);
-    anim->setDuration(80);
-    anim->setStartValue(geo);
-    anim->setEndValue(shrunk);
-    anim->setEasingCurve(QEasingCurve::InOutQuad);
-    anim->start(QAbstractAnimation::DeleteWhenStopped);
+void ForgotPwdWidget::onGetCode(){
+    if(submitting_)return;
+    QString e=emailEdit_->text().trimmed();
+    if(e.isEmpty()){QMessageBox::warning(this,"\u63d0\u793a","\u8bf7\u8f93\u5165\u90ae\u7bb1");return;}
+    captchaCode_.clear();captchaBtn_->setEnabled(false);captchaBtn_->setText("\u53d1\u9001\u4e2d...");
+    QJsonObject r;r["email"]=e;QByteArray j=QJsonDocument(r).toJson(QJsonDocument::Compact);
+    network_->sendPacket(1006,std::vector<uint8_t>(j.begin(),j.end()));
 }
-
-void ForgotPwdWidget::jellyRelease(QPushButton* btn) {
-    if (!btn || btn != jellyTarget_) return;
-    jellyTarget_ = nullptr;
-
-    QPropertyAnimation* anim = new QPropertyAnimation(btn, "geometry", this);
-    QRect geo = btn->geometry();
-    QRect restored(geo.x() - 2, geo.y() - 2, jellyBaseSize_.width(), jellyBaseSize_.height());
-    anim->setDuration(280);
-    anim->setStartValue(geo);
-    anim->setEndValue(restored);
-    anim->setEasingCurve(QEasingCurve::OutBack);
-    anim->start(QAbstractAnimation::DeleteWhenStopped);
+void ForgotPwdWidget::onCaptchaResponse(quint16 cmdId,const QByteArray& body){
+    if(cmdId!=1006)return;auto r=QJsonDocument::fromJson(body).object();
+    if(r["code"].toInt()==0){
+        captchaCode_=r["verifyCode"].toString();captchaBtn_->setText("\u5df2\u53d1\u9001");captchaBtn_->setEnabled(false);
+        captchaBtn_->setStyleSheet("#CaptchaButton{color:#008080;border:1px solid #008080;background:rgba(0,128,128,0.06);font-weight:bold;border-radius:8px;height:46px;font-size:13px;}");
+        statusLabel_->setText("\u9a8c\u8bc1\u7801\u5df2\u53d1\u9001");statusLabel_->setStyleSheet("font-size:12px;color:#34C759;");
+        QWidget*mc=findChild<QWidget*>("mainContainer");
+        auto*toast=new QLabel(QString("\u9a8c\u8bc1\u7801: %1").arg(captchaCode_),this);
+        toast->setAlignment(Qt::AlignCenter);toast->setStyleSheet("QLabel{background:#008080;color:white;font-size:22px;font-weight:bold;padding:10px 24px;border-radius:8px;}");
+        toast->adjustSize();toast->move(mc?mc->width()/2-toast->width()/2+16:width()/2-toast->width()/2,20);toast->show();
+        QTimer::singleShot(5000,toast,&QLabel::deleteLater);
+    }else{captchaBtn_->setEnabled(true);captchaBtn_->setText("\u83b7\u53d6\u9a8c\u8bc1\u7801");QMessageBox::warning(this,"\u63d0\u793a",r["message"].toString());}
 }
-
-// ============================================================================
-// Window dragging
-// ============================================================================
-
-void ForgotPwdWidget::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
-        dragPosition_ = event->globalPos() - frameGeometry().topLeft();
-        event->accept();
-    }
-    QWidget::mousePressEvent(event);
-}
-
-void ForgotPwdWidget::mouseMoveEvent(QMouseEvent* event) {
-    if (event->buttons() & Qt::LeftButton) {
-        move(event->globalPos() - dragPosition_);
-        event->accept();
-    }
-}
-
-// ============================================================================
-// Captcha
-// ============================================================================
-
-void ForgotPwdWidget::onGetCode() {
-    if (submitting_) return;
-    QString e = emailEdit_->text().trimmed();
-    if (e.isEmpty()) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u8bf7\u5148\u8f93\u5165\u90ae\u7bb1")); return; }
-    if (!e.contains('@') || !e.contains('.')) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u90ae\u7bb1\u683c\u5f0f\u4e0d\u6b63\u786e")); return; }
-    captchaCode_.clear();
-    captchaBtn_->setEnabled(false);
-    captchaBtn_->setText(QStringLiteral("\u53d1\u9001\u4e2d..."));
-    QJsonObject r; r["email"] = e;
-    QByteArray j = QJsonDocument(r).toJson(QJsonDocument::Compact);
-    network_->sendPacket(1006, std::vector<uint8_t>(j.begin(), j.end()));
-}
-
-void ForgotPwdWidget::onCaptchaResponse(quint16 cmdId, const QByteArray& body) {
-    if (cmdId != 1006) return;
-    auto r = QJsonDocument::fromJson(body).object();
-    if (r["code"].toInt() == 0) {
-        captchaCode_ = r["verifyCode"].toString();
-        captchaBtn_->setText(QStringLiteral("\u5df2\u53d1\u9001"));
-        captchaBtn_->setEnabled(false);
-        captchaBtn_->setStyleSheet(
-            "#CaptchaButton{color:#34C759;border-color:#34C759;background:rgba(52,199,89,0.08);"
-            "font-weight:bold;border-radius:10px;height:44px;font-size:13px;}");
-        statusLabel_->setText(QStringLiteral("\u9a8c\u8bc1\u7801\u5df2\u53d1\u9001\uff0c5\u5206\u949f\u5185\u6709\u6548"));
-        statusLabel_->setStyleSheet("font-size:13px;color:#34C759;");
-        auto* toast = new QLabel(QString(QStringLiteral("\u9a8c\u8bc1\u7801: %1")).arg(captchaCode_), this);
-        toast->setAlignment(Qt::AlignCenter);
-        toast->setStyleSheet(
-            "QLabel{background:#007AFF;color:white;font-size:24px;font-weight:bold;"
-            "padding:12px 24px;border-radius:8px;}");
-        toast->adjustSize();
-        toast->move((width() - toast->width()) / 2, 20);
-        toast->show();
-        QTimer::singleShot(5000, toast, &QLabel::deleteLater);
-    } else {
-        captchaBtn_->setEnabled(true); captchaBtn_->setText(QStringLiteral("\u83b7\u53d6\u9a8c\u8bc1\u7801"));
-        QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), r["message"].toString());
-    }
-}
-
-// ============================================================================
-// Submit
-// ============================================================================
-
-void ForgotPwdWidget::onSubmit() {
-    if (submitting_) return;
-    QString email = emailEdit_->text().trimmed();
-    QString pass = newPassEdit_->text();
-    QString confirm = confirmEdit_->text();
-    QString code = captchaEdit_->text().trimmed();
-
-    if (email.isEmpty()) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u8bf7\u8f93\u5165\u90ae\u7bb1")); return; }
-    if (pass.length() < 8) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u65b0\u5bc6\u7801\u9700\u89818-32\u4f4d")); return; }
-    QRegularExpression lr("[a-zA-Z]"), dr("[0-9]");
-    if (!lr.match(pass).hasMatch() || !dr.match(pass).hasMatch()) {
-        QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u5bc6\u7801\u5fc5\u987b\u5305\u542b\u81f3\u5c111\u4e2a\u5b57\u6bcd\u548c1\u4e2a\u6570\u5b57")); return;
-    }
-    if (pass != confirm) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u4e24\u6b21\u5bc6\u7801\u4e0d\u4e00\u81f4")); return; }
-    if (captchaCode_.isEmpty()) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u8bf7\u5148\u83b7\u53d6\u9a8c\u8bc1\u7801")); return; }
-    if (code != captchaCode_) { QMessageBox::warning(this, QStringLiteral("\u63d0\u793a"), QStringLiteral("\u9a8c\u8bc1\u7801\u9519\u8bef")); return; }
-
-    submitting_ = true;
-    submitBtn_->setEnabled(false); submitBtn_->setText(QStringLiteral("\u91cd\u7f6e\u4e2d..."));
-    statusLabel_->setText(QStringLiteral("\u6b63\u5728\u91cd\u7f6e..."));
-    statusLabel_->setStyleSheet("font-size:13px;color:#FF9F0A;");
-
-    auto* conn = new QMetaObject::Connection();
-    *conn = connect(network_, &NetworkManager::packetReceived, this,
-        [this, conn, email, pass, code](quint16 cmdId, const QByteArray& body) {
-        if (cmdId != 1005) return;
-        disconnect(*conn); delete conn;
-        auto r = QJsonDocument::fromJson(body).object();
-        submitting_ = false; submitBtn_->setEnabled(true); submitBtn_->setText(QStringLiteral("\u91cd\u7f6e\u5bc6\u7801"));
-        if (r["code"].toInt() == 0) {
-            QMessageBox::information(this, QStringLiteral("\u6210\u529f"), QStringLiteral("\u5bc6\u7801\u91cd\u7f6e\u6210\u529f\uff01\u8bf7\u4f7f\u7528\u65b0\u5bc6\u7801\u767b\u5f55\u3002"));
-            close();
-        } else {
-            QMessageBox::warning(this, QStringLiteral("\u91cd\u7f6e\u5931\u8d25"), r["message"].toString());
-        }
+void ForgotPwdWidget::onSubmit(){
+    if(submitting_)return;
+    QString e=emailEdit_->text().trimmed(),p=newPassEdit_->text(),c=confirmEdit_->text(),code=captchaEdit_->text().trimmed();
+    if(e.isEmpty()){QMessageBox::warning(this,"\u63d0\u793a","\u8bf7\u8f93\u5165\u90ae\u7bb1");return;}
+    if(p.length()<8){QMessageBox::warning(this,"\u63d0\u793a","\u65b0\u5bc6\u7801\u81f3\u5c118\u4f4d");return;}
+    QRegularExpression lr("[a-zA-Z]"),dr("[0-9]");
+    if(!lr.match(p).hasMatch()||!dr.match(p).hasMatch()){QMessageBox::warning(this,"\u63d0\u793a","\u5bc6\u7801\u9700\u81f3\u5c111\u5b57\u6bcd+1\u6570\u5b57");return;}
+    if(p!=c){QMessageBox::warning(this,"\u63d0\u793a","\u4e24\u6b21\u5bc6\u7801\u4e0d\u4e00\u81f4");return;}
+    if(captchaCode_.isEmpty()){QMessageBox::warning(this,"\u63d0\u793a","\u8bf7\u5148\u83b7\u53d6\u9a8c\u8bc1\u7801");return;}
+    if(code!=captchaCode_){QMessageBox::warning(this,"\u63d0\u793a","\u9a8c\u8bc1\u7801\u9519\u8bef");return;}
+    submitting_=true;submitBtn_->setEnabled(false);submitBtn_->setText("\u91cd\u7f6e\u4e2d...");
+    statusLabel_->setText("\u63d0\u4ea4\u4e2d...");statusLabel_->setStyleSheet("font-size:12px;color:#FF9F0A;");
+    auto*conn=new QMetaObject::Connection();
+    *conn=connect(network_,&NetworkManager::packetReceived,this,[this,conn](quint16 cid,const QByteArray&body){
+        if(cid!=1005)return;disconnect(*conn);delete conn;
+        auto r=QJsonDocument::fromJson(body).object();submitting_=false;submitBtn_->setEnabled(true);submitBtn_->setText("\u91cd\u7f6e\u5bc6\u7801");
+        if(r["code"].toInt()==0){QMessageBox::information(this,"\u6210\u529f","\u5bc6\u7801\u91cd\u7f6e\u6210\u529f\uff01");close();}
+        else{QMessageBox::warning(this,"\u5931\u8d25",r["message"].toString());}
     });
-
-    QJsonObject req;
-    req["email"] = email;
-    req["code"] = code; req["newPassword"] = pass;
-    QByteArray j = QJsonDocument(req).toJson(QJsonDocument::Compact);
-    network_->sendPacket(1005, std::vector<uint8_t>(j.begin(), j.end()));
+    QJsonObject req;req["email"]=e;req["code"]=code;req["newPassword"]=p;
+    QByteArray j=QJsonDocument(req).toJson(QJsonDocument::Compact);
+    network_->sendPacket(1005,std::vector<uint8_t>(j.begin(),j.end()));
 }

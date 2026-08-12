@@ -49,6 +49,16 @@ add_executable(gomoku_client WIN32
     GameMainWindow.cpp
     ChangePasswordDialog.h
     ChangePasswordDialog.cpp
+    LobbyWidget.h
+    LobbyWidget.cpp
+    CreateRoomDialog.h
+    CreateRoomDialog.cpp
+    RankItemDelegate.h
+    RankItemDelegate.cpp
+    AiDuelWidget.h
+    AiDuelWidget.cpp
+    RoomWidget.h
+    RoomWidget.cpp
 )
 
 target_include_directories(gomoku_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
